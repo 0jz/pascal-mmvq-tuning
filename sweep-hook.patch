@@ -1,0 +1,22 @@
+Experiment-only hook used for the sweeps in results/sweeps.md. Not for upstream.
+Apply to llama.cpp b13494 (22089e2), then set e.g. PASCAL_MMVQ_q4_K=5 before running.
+
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -355,6 +355,16 @@ bool ggml_cuda_should_use_mmvq(enum ggml_type type, int cc, int64_t ne11) {
+     }
+     // k-quants cost more to decode and mvq redoes that per column, so MMQ wins sooner.
+     // Only list quant-types MMQ supports, others would fall back to cuBLAS.
++    if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_DP4A) {
++        static int cut[GGML_TYPE_COUNT] = {0};
++        if (cut[type] == 0) {
++            char name[64];
++            snprintf(name, sizeof(name), "PASCAL_MMVQ_%s", ggml_type_name(type));
++            const char * v = getenv(name);
++            cut[type] = v ? atoi(v) : MMVQ_MAX_BATCH_SIZE;
++        }
++        return ne11 <= cut[type];
++    }
+     if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_ADA_LOVELACE) {
+         switch (type) { // tuned on RTX 4090
+             case GGML_TYPE_Q2_K:
